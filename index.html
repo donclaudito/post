@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkedIn Post Architect | Orenstein AI</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i data-lucide="zap" class="icon-primary"></i>
+                <span>Orenstein AI</span>
+            </div>
+            <nav>
+                <button class="nav-item active" id="btn-all">
+                    <i data-lucide="layout-grid"></i> Dashboard
+                </button>
+                <button class="nav-item" id="btn-new">
+                    <i data-lucide="plus-circle"></i> Novo Post
+                </button>
+                <button class="nav-item" id="btn-scraped">
+                    <i data-lucide="download-cloud"></i> Sugestões
+                </button>
+                <button class="nav-item" id="btn-login" onclick="auth.showModal()">
+                    <i data-lucide="user"></i> Login / Cloud
+                </button>
+            </nav>
+            
+            <div class="user-profile" id="user-profile" style="display: none;">
+                <div class="user-info">
+                    <img id="user-avatar" src="https://ui-avatars.com/api/?name=User&background=00f2ff&color=000" alt="Avatar">
+                    <div>
+                        <p id="user-email">email@exemplo.com</p>
+                        <button onclick="auth.logout()" class="logout-link">Sair</button>
+                    </div>
+                </div>
+            </div>
+            <div class="sidebar-footer">
+                <p>Status: <span class="status-online">Online</span></p>
+            </div>
+        </aside>
+
+        <main class="content">
+            <header class="main-header">
+                <div class="header-info">
+                    <h1>Gerenciador de Posts LinkedIn</h1>
+                    <p>Curadoria de alta performance para desenvolvedores.</p>
+                </div>
+                <div class="actions">
+                    <button class="btn-secondary" onclick="app.exportData()">
+                        <i data-lucide="download"></i> Backup JSON
+                    </button>
+                    <button class="btn-primary" onclick="app.syncData()">
+                        <i data-lucide="refresh-cw"></i> Sincronizar
+                    </button>
+                </div>
+            </header>
+
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Total de Posts</span>
+                    <span class="stat-value" id="count-total">0</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Prontos para Postar</span>
+                    <span class="stat-value" id="count-ready">0</span>
+                </div>
+            </section>
+
+            <div class="filters-bar">
+                <div class="search-box">
+                    <i data-lucide="search"></i>
+                    <input type="text" placeholder="Filtrar posts..." id="search-input">
+                </div>
+            </div>
+
+            <div class="posts-grid" id="posts-container">
+                <!-- Posts will be injected here -->
+                <div class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Carregando pipeline de dados...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal for New/Edit Post -->
+    <div id="post-modal" class="modal">
+        <div class="modal-content glass">
+            <header class="modal-header">
+                <h2 id="modal-title">Novo Post</h2>
+                <button class="close-btn" onclick="app.closeModal()">&times;</button>
+            </header>
+            <form id="post-form">
+                <input type="hidden" id="post-id">
+                <div class="form-group">
+                    <label for="title">Título do Artigo / Ideia</label>
+                    <input type="text" id="title" required placeholder="Ex: Dominando Clean Code em Python">
+                </div>
+                <div class="form-group">
+                    <label for="content">Conteúdo do Post (LinkedIn Ready)</label>
+                    <textarea id="content" rows="8" required placeholder="Escreva o conteúdo do post aqui..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="tags">Tags (separadas por vírgula)</label>
+                    <input type="text" id="tags" placeholder="python, coding, linkedin">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" onclick="app.closeModal()">Cancelar</button>
+                    <button type="submit" class="btn-primary">Salvar Post</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Auth -->
+    <div id="auth-modal" class="modal">
+        <div class="modal-content glass">
+            <header class="modal-header">
+                <h2 id="auth-title">Entrar na Nuvem</h2>
+                <button class="close-btn" onclick="auth.hideModal()">&times;</button>
+            </header>
+            <p class="auth-subtitle">Sincronize seus posts em todos os dispositivos.</p>
+            <form id="auth-form">
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="auth-email" required placeholder="seu@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Senha</label>
+                    <input type="password" id="auth-password" required placeholder="******">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="btn-toggle-auth" onclick="auth.toggleMode()">Criar Conta</button>
+                    <button type="submit" class="btn-primary" id="btn-submit-auth">Entrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="app.js"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
